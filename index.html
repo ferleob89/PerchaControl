@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PerchaControl</title>
+
+  <!-- PWA / Web App -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="PerchaControl">
+  <meta name="theme-color" content="#090d16">
+
+  <!-- Manifest Inline (100% Offline) -->
+  <link rel="manifest" href="./manifest.json">
+
+  <style>
+    :root {
+      --bg: #05070b;
+      --surface: rgba(18, 22, 31, 0.78);
+      --surface-solid: #12161f;
+      --surface-2: rgba(255, 255, 255, 0.045);
+      --surface-3: rgba(255, 255, 255, 0.09);
+      --border: rgba(255, 255, 255, 0.075);
+      --border-hover: rgba(255, 255, 255, 0.16);
+      --specular: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      --text: #f5f7fa;
+      --text-muted: #98a2b3;
+      --text-dim: #667085;
+      --accent: #30d158;
+      --accent-soft: rgba(48, 209, 88, 0.14);
+      --blue: #0a84ff;
+      --blue-soft: rgba(10, 132, 255, 0.16);
+      --orange: #ff9f0a;
+      --orange-soft: rgba(255, 159, 10, 0.16);
+      --danger: #ff453a;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(80% 45% at 50% -10%, rgba(48, 209, 88, 0.09), transparent 65%),
+        radial-gradient(60% 35% at 85% 0%, rgba(10, 132, 255, 0.07), transparent 60%);
+      background-attachment: fixed;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    button, input {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .icon {
+      width: 1em;
+      height: 1em;
+      fill: currentColor;
+      display: inline-block;
+      vertical-align: -0.125em;
+      flex-shrink: 0;
+    }
+    .hidden { display: none !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+    /* Frosted Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(5, 7, 11, 0.72);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #34d399 0%, #30d158 55%, #16a34a 100%);
+      color: #041b0c;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 8px 20px rgba(48, 209, 88, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin: 0;
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      transition: background 0.18s var(--spring), border-color 0.18s var(--spring), transform 0.16s var(--spring), color 0.18s, box-shadow 0.18s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.94); }
+    .btn-ghost {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      box-shadow: var(--specular);
+    }
+    .btn-ghost:hover { background: var(--surface-3); color: var(--text); border-color: var(--border-hover); }
+    .btn-amber {
+      background: var(--orange-soft);
+      border: 1px solid rgba(255, 159, 10, 0.32);
+      color: #ffb340;
+    }
+    .btn-amber:hover { background: rgba(255, 159, 10, 0.24); }
+    .btn-wake-on {
+      background: var(--accent-soft);
+      border: 1px solid rgba(48, 209, 88, 0.45);
+      color: var(--accent);
+      box-shadow: 0 0 14px rgba(48, 209, 88, 0.2);
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #34d85e 0%, #28bd4e 100%);
+      color: #03200c;
+      box-shadow: 0 6px 18px rgba(48, 209, 88, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.07); }
+    .btn-blue {
+      background: linear-gradient(180deg, #1a8cff 0%, #0a78eb 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 18px rgba(10, 132, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .btn-blue:hover { filter: brightness(1.08); }
+    .btn-danger {
+      background: linear-gradient(180deg, #ff5449 0%, #e53935 100%);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(255, 69, 58, 0.28);
+    }
+    .btn-danger:hover { filter: brightness(1.08); }
+    .btn-icon { width: 36px; height: 36px; padding: 0; }
+    .btn-label { display: none; }
+    @media (min-width: 640px) { .btn-label { display: inline; } }
+
+    /* Main Container */
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 18px 16px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Apple-style Segmented Control */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    .mode-btn {
+      height: 40px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.22s var(--spring);
+    }
+    .mode-btn:hover { color: var(--text); }
+    .mode-btn.active {
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .mode-badge {
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    #modeRestock.active .mode-badge {
+      background: var(--accent);
+      color: #03200c;
+    }
+    #modeOrder.active .mode-badge {
+      background: var(--blue);
+      color: #ffffff;
+    }
+
+    /* Fade-out animation */
+    .product-row.fading-out {
+      opacity: 0;
+      transform: translateX(22px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 0.26s var(--spring), transform 0.26s var(--spring);
+    }
+
+    /* Completed drawer */
+    .done-drawer {
+      margin-top: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .done-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dim);
+      transition: color 0.15s, background 0.15s;
+    }
+    .done-toggle:hover { color: var(--text-muted); background: var(--surface-2); }
+
+    .toast-undo {
+      margin-left: 8px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: auto;
+      transition: background 0.15s;
+    }
+    .toast-undo:hover { background: rgba(255, 255, 255, 0.24); }
+
+    /* Order button & bar */
+    .order-btn {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s var(--spring);
+      white-space: nowrap;
+    }
+    .order-btn:active { transform: scale(0.94); }
+    .order-btn:hover { border-color: rgba(10, 132, 255, 0.45); color: #64b5ff; }
+    .order-btn.active {
+      background: var(--blue-soft);
+      border-color: rgba(10, 132, 255, 0.55);
+      color: #5ac8fa;
+      box-shadow: 0 0 12px rgba(10, 132, 255, 0.18);
+    }
+    .order-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .toolbar { flex-direction: row; align-items: center; }
+    }
+    .search-wrap { position: relative; flex: 1; }
+    .search-icon {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+      pointer-events: none;
+      font-size: 14px;
+    }
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 16px 0 40px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--specular);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .search-input::placeholder { color: var(--text-dim); }
+    .search-input:focus {
+      border-color: rgba(48, 209, 88, 0.55);
+      box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.14);
+      background: rgba(22, 27, 38, 0.92);
+    }
+
+    .filters { display: flex; align-items: center; gap: 6px; }
+
+    /* Groups */
+    .groups-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .group-card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), var(--specular);
+      transition: border-color 0.2s;
+    }
+    .group-card:hover { border-color: rgba(255, 255, 255, 0.11); }
+    .group-header {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .group-title-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      padding: 2px 0;
+    }
+    .group-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 99px;
+      flex-shrink: 0;
+      box-shadow: 0 0 10px currentColor;
+    }
+    .group-name {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .group-count {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      padding: 3px 9px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+    .group-chevron { color: var(--text-dim); font-size: 12px; flex-shrink: 0; }
+    .group-actions { display: flex; align-items: center; gap: 4px; }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      transition: background 0.15s, color 0.15s, transform 0.12s;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+    .icon-btn.add { color: var(--accent); background: var(--accent-soft); }
+    .icon-btn.add:hover { background: rgba(48, 209, 88, 0.24); }
+    .icon-btn.del:hover { color: var(--danger); }
+
+    .group-body {
+      border-top: 1px solid var(--border);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.22);
+    }
+    .group-collapse-footer {
+      width: 100%;
+      margin-top: 4px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .group-collapse-footer:hover { background: var(--surface-3); color: var(--text); }
+
+    /* Product Row */
+    .product-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      transition: border-color 0.18s, background 0.18s, opacity 0.2s, transform 0.18s;
+    }
+    .product-row:hover {
+      background: rgba(255, 255, 255, 0.045);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    .product-row.has-qty {
+      border-color: rgba(48, 209, 88, 0.28);
+      background: rgba(48, 209, 88, 0.055);
+    }
+    .product-row.is-done {
+      opacity: 0.5;
+      border-color: rgba(255, 255, 255, 0.04);
+      background: transparent;
+    }
+
+    .product-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+    .check-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 99px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.25);
+      color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+      transition: all 0.2s var(--spring);
+    }
+    .check-btn:hover { border-color: var(--accent); transform: scale(1.06); }
+    .check-btn.checked {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #03200c;
+      box-shadow: 0 0 12px rgba(48, 209, 88, 0.35);
+    }
+    .product-info { min-width: 0; flex: 1; }
+    .product-name {
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .product-row.is-done .product-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+    .product-code {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--text-dim);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .product-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Tactile Stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+    .step-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      transition: background 0.14s, transform 0.12s var(--spring);
+    }
+    .step-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .step-btn:active { transform: scale(0.88); }
+    .qty-input {
+      width: 42px;
+      height: 30px;
+      text-align: center;
+      background: transparent;
+      border: 0;
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .qty-input::-webkit-outer-spin-button,
+    .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .qty-input.nonzero { color: var(--accent); }
+
+    .row-actions { display: flex; align-items: center; gap: 2px; }
+
+    /* Empty state */
+    .empty-box {
+      text-align: center;
+      padding: 56px 24px;
+      border: 1px dashed rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      background: var(--surface);
+    }
+    .empty-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin-bottom: 14px;
+    }
+    .empty-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+    .empty-sub { font-size: 13.5px; color: var(--text-muted); margin: 0 0 20px; line-height: 1.5; }
+    .empty-inline { text-align: center; padding: 18px; font-size: 13px; color: var(--text-dim); }
+
+    /* Modals */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(20, 24, 34, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 32px 64px rgba(0, 0, 0, 0.65), var(--specular);
+      animation: modalIn 0.24s var(--spring);
+    }
+    .modal-card.sm { max-width: 350px; text-align: center; }
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      margin: 0 0 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-group { margin-bottom: 14px; }
+    .form-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .form-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .form-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.16);
+    }
+    .color-row { display: flex; gap: 11px; }
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 99px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 12px;
+      opacity: 0.72;
+      transition: transform 0.18s var(--spring), opacity 0.15s;
+    }
+    .color-swatch:hover { opacity: 1; }
+    .color-swatch.selected {
+      opacity: 1;
+      transform: scale(1.14);
+      box-shadow: 0 0 0 2px #141822, 0 0 0 4px #fff;
+    }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+    .modal-card.sm .modal-footer { justify-content: center; }
+    .modal-card.sm .modal-footer .btn { flex: 1; }
+    .confirm-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 21px;
+      margin-bottom: 12px;
+    }
+    .confirm-msg { font-size: 13.5px; color: var(--text-muted); margin: 0 0 18px; line-height: 1.45; }
+
+    /* Floating Dynamic Island-style Toasts */
+    .toast-wrap {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(20, 24, 34, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+      transform: translateY(12px) scale(0.95);
+      opacity: 0;
+      transition: all 0.24s var(--spring);
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateY(0) scale(1); opacity: 1; }
+    .toast.success { border-color: rgba(48, 209, 88, 0.45); color: #86efac; }
+    .toast.warning { border-color: rgba(255, 159, 10, 0.45); color: #fcd34d; }
+
+    @media (max-width: 480px) {
+      .product-row { padding: 10px 10px; gap: 8px; }
+      .row-actions .icon-btn { width: 28px; height: 28px; }
+      .order-btn span { display: none; }
+      .order-btn { padding: 0 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Inline SVG Icon Sprite (100% Offline) -->
+  <svg class="hidden" aria-hidden="true">
+    <defs>
+      <symbol id="icon-boxes" viewBox="0 0 24 24"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 2.3L18.6 8 12 11.7 5.4 8 12 4.3zM5 9.8l6 3.3v6.6l-6-3.3V9.8zm14 6.6l-6 3.3v-6.6l6-3.3v6.6z"/></symbol>
+      <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3a1 1 0 011 1v9.59l3.3-3.3a1 1 0 111.4 1.42l-5 5a1 1 0 01-1.4 0l-5-5a1 1 0 111.4-1.42L11 13.59V4a1 1 0 011-1zm-7 15a1 1 0 011 1v1h12v-1a1 1 0 112 0v2a1 1 0 01-1 1H5a1 1 0 01-1-1v-2a1 1 0 011-1z"/></symbol>
+      <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16a1 1 0 01-1-1V5.41l-3.3 3.3a1 1 0 01-1.4-1.42l5-5a1 1 0 011.4 0l5 5a1 1 0 01-1.4 1.42L13 5.41V15a1 1 0 01-1 1zm-7 2a1 1 0 011 1v1h12v-1a1 1 0 112 0v2a1 1 0 01-1 1H5a1 1 0 01-1-1v-2a1 1 0 011-1z"/></symbol>
+      <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M12 5V2L7 6.5 12 11V7a5 5 0 11-4.9 6 1 1 0 10-1.96.4A7 7 0 1012 5z"/></symbol>
+      <symbol id="icon-folder-plus" viewBox="0 0 24 24"><path d="M4 5a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2h-7.59l-2-2H4zm8 5a1 1 0 011 1v2h2a1 1 0 110 2h-2v2a1 1 0 11-2 0v-2H9a1 1 0 110-2h2v-2a1 1 0 011-1z"/></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 104.6 13.4l4.75 4.75a1 1 0 001.4-1.4l-4.75-4.75A7.5 7.5 0 0010.5 3zm0 2a5.5 5.5 0 110 11 5.5 5.5 0 010-11z"/></symbol>
+      <symbol id="icon-expand" viewBox="0 0 24 24"><path d="M12 2l4 4h-3v12h3l-4 4-4-4h3V6H8l4-4z"/></symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 4a1 1 0 011 1v6h6a1 1 0 110 2h-6v6a1 1 0 11-2 0v-6H5a1 1 0 110-2h6V5a1 1 0 011-1z"/></symbol>
+      <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 11h14a1 1 0 110 2H5a1 1 0 110-2z"/></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="M20.3 6.3a1 1 0 010 1.4l-10 10a1 1 0 01-1.4 0l-5-5a1 1 0 111.4-1.4l4.3 4.3 9.3-9.3a1 1 0 011.4 0z"/></symbol>
+      <symbol id="icon-pen" viewBox="0 0 24 24"><path d="M16.86 3.49a2 2 0 012.83 0l.82.82a2 2 0 010 2.83L8.83 18.83 4 20l1.17-4.83L16.86 3.49z"/></symbol>
+      <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M9 3h6l1 2h4a1 1 0 110 2h-1v12a2 2 0 01-2 2H7a2 2 0 01-2-2V7H4a1 1 0 110-2h4l1-2zm1 6v8h2V9h-2zm4 0v8h2V9h-2z"/></symbol>
+      <symbol id="icon-chev-down" viewBox="0 0 24 24"><path d="M6.3 8.3a1 1 0 011.4 0L12 12.6l4.3-4.3a1 1 0 111.4 1.4l-5 5a1 1 0 01-1.4 0l-5-5a1 1 0 010-1.4z"/></symbol>
+      <symbol id="icon-chev-up" viewBox="0 0 24 24"><path d="M17.7 15.7a1 1 0 01-1.4 0L12 11.4l-4.3 4.3a1 1 0 01-1.4-1.4l5-5a1 1 0 011.4 0l5 5a1 1 0 010 1.4z"/></symbol>
+      <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 00-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 00-7-7zm0 9.5A2.5 2.5 0 1114.5 9 2.5 2.5 0 0112 11.5z"/></symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0zM12 9a1 1 0 011 1v4a1 1 0 11-2 0v-4a1 1 0 011-1zm0 8a1.25 1.25 0 11-1.25 1.25A1.25 1.25 0 0112 17z"/></symbol>
+      <symbol id="icon-info" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 5a1.25 1.25 0 11-1.25 1.25A1.25 1.25 0 0112 7zm1 10h-2v-6h2v6z"/></symbol>
+      <symbol id="icon-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 100 10 5 5 0 000-10zm0-5a1 1 0 011 1v2a1 1 0 11-2 0V3a1 1 0 011-1zm0 17a1 1 0 011 1v2a1 1 0 11-2 0v-2a1 1 0 011-1zM4.22 5.64a1 1 0 011.42 0l1.41 1.41a1 1 0 11-1.41 1.42L4.22 7.05a1 1 0 010-1.41zm12.73 12.73a1 1 0 011.41 0l1.42 1.41a1 1 0 11-1.42 1.42l-1.41-1.42a1 1 0 010-1.41zM2 12a1 1 0 011-1h2a1 1 0 110 2H3a1 1 0 01-1-1zm17 0a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1zM5.64 19.78a1 1 0 010-1.41l1.41-1.42a1 1 0 111.42 1.42l-1.42 1.41a1 1 0 01-1.41 0zm12.73-12.73a1 1 0 010-1.41l1.41-1.42a1 1 0 111.42 1.42l-1.42 1.41a1 1 0 01-1.41 0z"/></symbol>
+      <symbol id="icon-cart" viewBox="0 0 24 24"><path d="M7 18a2 2 0 100 4 2 2 0 000-4zm10 0a2 2 0 100 4 2 2 0 000-4zM3 4h2l2.4 10.4a2 2 0 002 1.6h8.2a2 2 0 001.9-1.4L21 8H7.2l-.5-2H3a1 1 0 110-2z"/></symbol>
+      <symbol id="icon-image" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v9l4-4 3 3 4-4 3 3V6H5zm4.5 2a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/></symbol>
+    </defs>
+  </svg>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg class="icon"><use href="#icon-boxes"></use></svg>
+        </div>
+        <h1 class="brand-title">PerchaControl</h1>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnWakeLock" class="btn btn-ghost btn-icon" onclick="toggleWakeLock()" title="Keep screen awake">
+          <svg class="icon"><use href="#icon-sun"></use></svg>
+        </button>
+
+        <button class="btn btn-ghost btn-icon" onclick="exportBackup()" title="Export backup">
+          <svg class="icon" style="color:#4ade80"><use href="#icon-download"></use></svg>
+        </button>
+
+        <label class="btn btn-ghost btn-icon" title="Restore backup" style="cursor:pointer">
+          <svg class="icon" style="color:#60a5fa"><use href="#icon-upload"></use></svg>
+          <input type="file" id="importFileInput" accept=".json" onchange="importBackup(event)" class="hidden">
+        </label>
+
+        <button class="btn btn-amber" onclick="confirmResetProgress()" title="Reset all quantities to 0">
+          <svg class="icon"><use href="#icon-reset"></use></svg>
+          <span class="btn-label">New Shift</span>
+        </button>
+
+        <button class="btn btn-primary" onclick="openGroupModal()">
+          <svg class="icon"><use href="#icon-folder-plus"></use></svg>
+          <span class="btn-label">Group</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="container">
+    <!-- Mode Switcher: Review / Restock / Order -->
+    <section class="mode-switch" role="tablist">
+      <button id="modeReview" class="mode-btn active" role="tab" onclick="setMode('review')">
+        Review
+      </button>
+      <button id="modeRestock" class="mode-btn" role="tab" onclick="setMode('restock')">
+        Restock <span id="restockBadge" class="mode-badge">0</span>
+      </button>
+      <button id="modeOrder" class="mode-btn" role="tab" onclick="setMode('order')">
+        Order <span id="orderBadge" class="mode-badge">0</span>
+      </button>
+    </section>
+
+    <!-- Order Action Bar (only in Order mode) -->
+    <section id="orderActionBar" class="order-bar hidden">
+      <button class="btn btn-blue" onclick="exportOrderImage()">
+        <svg class="icon"><use href="#icon-image"></use></svg>
+        <span>Export Order</span>
+      </button>
+      <button class="btn btn-ghost" onclick="confirmClearOrder()">
+        <svg class="icon"><use href="#icon-trash"></use></svg>
+        <span>Clear Order</span>
+      </button>
+    </section>
+
+    <!-- Search & Expand/Collapse -->
+    <section class="toolbar">
+      <div class="search-wrap">
+        <span class="search-icon"><svg class="icon"><use href="#icon-search"></use></svg></span>
+        <input type="text" id="searchInput" class="search-input" oninput="renderApp()" placeholder="Search product or location...">
+      </div>
+
+      <div class="filters">
+        <button id="btnExpandAll" class="btn btn-ghost" onclick="toggleExpandAll()" title="Expand or collapse all groups">
+          <svg class="icon"><use href="#icon-expand"></use></svg>
+          <span>Expand</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Groups -->
+    <section id="groupsContainer" class="groups-list"></section>
+
+    <!-- Collapsible Completed Drawer (only in Rellenar mode) -->
+    <section id="doneDrawer" class="done-drawer hidden"></section>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="empty-box hidden">
+      <div class="empty-icon"><svg class="icon"><use href="#icon-boxes"></use></svg></div>
+      <h3 class="empty-title">No groups yet</h3>
+      <p class="empty-sub">Create your first group or restore a JSON backup to get started.</p>
+      <button class="btn btn-primary" onclick="openGroupModal()">
+        <svg class="icon"><use href="#icon-plus"></use></svg> Create Group
+      </button>
+    </div>
+  </main>
+
+  <!-- MODAL: Group -->
+  <div id="groupModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeGroupModal()">
+    <div class="modal-card">
+      <h3 id="groupModalTitle" class="modal-title">New Group</h3>
+      <form onsubmit="handleGroupSubmit(event)">
+        <input type="hidden" id="groupId">
+        <div class="form-group">
+          <label class="form-label" for="groupName">Group Name</label>
+          <input type="text" id="groupName" class="form-input" required placeholder="e.g. Beer Cans, Coca-Cola 20 fl oz...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Color</label>
+          <div id="groupColorOptions" class="color-row"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeGroupModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Product -->
+  <div id="productModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeProductModal()">
+    <div class="modal-card">
+      <h3 id="productModalTitle" class="modal-title">Add Product</h3>
+      <form onsubmit="handleProductSubmit(event)">
+        <input type="hidden" id="prodGroupId">
+        <input type="hidden" id="prodId">
+        <div class="form-group">
+          <label class="form-label" for="prodName">Product Name</label>
+          <input type="text" id="prodName" class="form-input" required placeholder="e.g. Original, Green Tea...">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="prodCode">Location (Optional)</label>
+          <input type="text" id="prodCode" class="form-input" placeholder="e.g. Aisle 3 - Cooler B">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="prodCurrent">Restock Quantity</label>
+          <input type="number" id="prodCurrent" class="form-input" min="0" value="0" required>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeProductModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm -->
+  <div id="confirmModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeConfirmModal()">
+    <div class="modal-card sm">
+      <div id="confirmIconContainer" class="confirm-icon"></div>
+      <h3 id="confirmTitle" class="modal-title" style="justify-content:center;margin-bottom:6px">Are you sure?</h3>
+      <p id="confirmMessage" class="confirm-msg"></p>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeConfirmModal()">Cancel</button>
+        <button id="confirmOkBtn" class="btn btn-amber">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toastContainer" class="toast-wrap"></div>
+
+  <script>
+    const GROUP_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#f43f5e', '#06b6d4'];
+
+    let groups = [];
+    let currentMode = 'review'; // 'review' | 'restock'
+    let showDoneList = false;
+    let selectedColor = GROUP_COLORS[0];
+    let collapsedGroups = {};
+    let onConfirmCallback = null;
+    let wakeLockSentinel = null;
+    let wakeLockEnabled = localStorage.getItem('percha_wake_lock') === '1';
+
+    const demoGroups = [
+      {
+        id: 'g-1',
+        name: 'Coca-Cola 20 fl oz',
+        color: '#3b82f6',
+        products: [
+          { id: 'p-1', name: 'Original', code: 'Cooler 2-A', current: 6, isChecked: false, toOrder: false },
+          { id: 'p-2', name: 'Zero', code: 'Cooler 2-B', current: 0, isChecked: false, toOrder: false }
+        ]
+      },
+      {
+        id: 'g-2',
+        name: 'Arizona 20 fl oz',
+        color: '#10b981',
+        products: [
+          { id: 'p-3', name: 'Green Tea', code: 'Aisle 1', current: 12, isChecked: true, toOrder: false },
+          { id: 'p-4', name: 'Mucho Mango', code: 'Aisle 1', current: 4, isChecked: false, toOrder: false }
+        ]
+      }
+    ];
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStorageData();
+      renderColorOptions();
+      renderApp();
+      updateWakeLockButton();
+      if (wakeLockEnabled) requestWakeLock(true);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && wakeLockEnabled && !wakeLockSentinel) {
+        requestWakeLock(true);
+      }
+    });
+
+    function updateWakeLockButton() {
+      const btn = document.getElementById('btnWakeLock');
+      if (!btn) return;
+      btn.classList.toggle('btn-wake-on', wakeLockEnabled);
+      btn.classList.toggle('btn-ghost', !wakeLockEnabled);
+      btn.title = wakeLockEnabled ? 'Keep screen awake: ON' : 'Keep screen awake';
+    }
+
+    async function requestWakeLock(silent = false) {
+      if (!('wakeLock' in navigator)) {
+        wakeLockEnabled = false;
+        localStorage.setItem('percha_wake_lock', '0');
+        updateWakeLockButton();
+        if (!silent) showToast('Keep screen awake is not supported by this browser', 'warning');
+        return;
+      }
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+        });
+        updateWakeLockButton();
+        if (!silent) showToast('Keep screen awake enabled', 'success');
+      } catch {
+        wakeLockEnabled = false;
+        localStorage.setItem('percha_wake_lock', '0');
+        updateWakeLockButton();
+        if (!silent) showToast('Could not enable (requires HTTPS or compatible browser)', 'warning');
+      }
+    }
+
+    async function toggleWakeLock() {
+      if (wakeLockEnabled) {
+        wakeLockEnabled = false;
+        localStorage.setItem('percha_wake_lock', '0');
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch {}
+          wakeLockSentinel = null;
+        }
+        updateWakeLockButton();
+        showToast('Keep screen awake disabled', 'info');
+      } else {
+        wakeLockEnabled = true;
+        localStorage.setItem('percha_wake_lock', '1');
+        await requestWakeLock(false);
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeGroupModal();
+        closeProductModal();
+        closeConfirmModal();
+      }
+    });
+
+    function sanitizeColor(color) {
+      return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : GROUP_COLORS[0];
+    }
+
+    function normalizeData(raw) {
+      if (!Array.isArray(raw)) return null;
+      const valid = [];
+      for (const g of raw) {
+        if (!g || typeof g !== 'object' || typeof g.name !== 'string') continue;
+        const prods = Array.isArray(g.products)
+          ? g.products
+              .filter(p => p && typeof p === 'object' && typeof p.name === 'string')
+              .map(p => ({
+                id: String(p.id || ('p-' + Date.now() + Math.random().toString(36).slice(2, 6))),
+                name: p.name.trim(),
+                code: typeof p.code === 'string' ? p.code.trim() : '',
+                current: Math.max(0, parseInt(p.current, 10) || 0),
+                isChecked: Boolean(p.isChecked),
+                toOrder: Boolean(p.toOrder)
+              }))
+          : [];
+        valid.push({
+          id: String(g.id || ('g-' + Date.now() + Math.random().toString(36).slice(2, 6))),
+          name: g.name.trim(),
+          color: sanitizeColor(g.color),
+          products: prods
+        });
+      }
+      return valid;
+    }
+
+    function sortAlphabetically() {
+      groups.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      groups.forEach(g => {
+        g.products.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      });
+    }
+
+    function collapseAllGroups() {
+      collapsedGroups = {};
+      groups.forEach(g => { collapsedGroups[g.id] = true; });
+    }
+
+    function loadStorageData() {
+      const stored = localStorage.getItem('percha_control_data');
+      if (stored) {
+        try {
+          const parsed = normalizeData(JSON.parse(stored));
+          groups = parsed !== null ? parsed : demoGroups;
+        } catch {
+          groups = demoGroups;
+        }
+      } else {
+        groups = demoGroups;
+      }
+      sortAlphabetically();
+      collapseAllGroups();
+      saveStorageData();
+    }
+
+    function saveStorageData() {
+      localStorage.setItem('percha_control_data', JSON.stringify(groups));
+    }
+
+    function exportBackup() {
+      try {
+        const blob = new Blob([JSON.stringify(groups, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `backup_productos_${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup saved', 'success');
+      } catch {
+        showToast('Error exporting backup', 'warning');
+      }
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const normalized = normalizeData(JSON.parse(e.target.result));
+          if (normalized && normalized.length > 0) {
+            groups = normalized;
+            sortAlphabetically();
+            collapseAllGroups();
+            saveStorageData();
+            renderApp();
+            showToast('Backup restored', 'success');
+          } else {
+            showToast('File has no valid groups', 'warning');
+          }
+        } catch {
+          showToast('Invalid JSON file', 'warning');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById('modeReview').classList.toggle('active', mode === 'review');
+      document.getElementById('modeRestock').classList.toggle('active', mode === 'restock');
+      document.getElementById('modeOrder').classList.toggle('active', mode === 'order');
+      const expandBtn = document.getElementById('btnExpandAll');
+      if (expandBtn) expandBtn.classList.toggle('hidden', mode !== 'review');
+      renderApp();
+    }
+
+    function updateRestockBadge() {
+      let pending = 0;
+      let ordered = 0;
+      groups.forEach(g => g.products.forEach(p => {
+        if (p.current > 0 && !p.isChecked) pending++;
+        if (p.toOrder) ordered++;
+      }));
+      const badge = document.getElementById('restockBadge');
+      if (badge) badge.textContent = pending;
+      const orderBadge = document.getElementById('orderBadge');
+      if (orderBadge) orderBadge.textContent = ordered;
+      const orderBar = document.getElementById('orderActionBar');
+      if (orderBar) orderBar.classList.toggle('hidden', currentMode !== 'order' || ordered === 0);
+    }
+
+    function renderApp() {
+      const container = document.getElementById('groupsContainer');
+      const doneDrawer = document.getElementById('doneDrawer');
+      const emptyState = document.getElementById('emptyState');
+      const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+
+      updateRestockBadge();
+      container.innerHTML = '';
+      doneDrawer.innerHTML = '';
+      doneDrawer.classList.add('hidden');
+
+      if (groups.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      const expandBtn = document.getElementById('btnExpandAll');
+      if (expandBtn && currentMode === 'review') {
+        const allCollapsed = groups.every(g => collapsedGroups[g.id]);
+        expandBtn.querySelector('span').textContent = allCollapsed ? 'Expand' : 'Collapse';
+      }
+
+      let renderedGroups = 0;
+      const doneItems = [];
+
+      groups.forEach(group => {
+        const matchingProducts = group.products.filter(p => {
+          const matchesSearch =
+            p.name.toLowerCase().includes(searchTerm) ||
+            (p.code && p.code.toLowerCase().includes(searchTerm));
+          if (!matchesSearch) return false;
+
+          if (currentMode === 'restock') {
+            if (p.isChecked) {
+              doneItems.push({ groupId: group.id, groupName: group.name, product: p });
+              return false;
+            }
+            return p.current > 0;
+          }
+          if (currentMode === 'order') {
+            return Boolean(p.toOrder);
+          }
+          return true;
+        });
+
+        if ((searchTerm !== '' || currentMode !== 'review') && matchingProducts.length === 0) return;
+
+        renderedGroups++;
+        const isCollapsed =
+          currentMode !== 'review' || searchTerm !== ''
+            ? false
+            : Boolean(collapsedGroups[group.id]);
+
+        const toFillCount = group.products.filter(p => p.current > 0 && !p.isChecked).length;
+        const dotColor = currentMode === 'order' ? '#3b82f6' : toFillCount > 0 ? '#f97316' : group.color;
+        const countLabel = currentMode !== 'review'
+          ? `${matchingProducts.length}`
+          : toFillCount > 0
+            ? `${toFillCount} to restock`
+            : `${matchingProducts.length}`;
+
+        const groupEl = document.createElement('div');
+        groupEl.className = 'group-card';
+        groupEl.innerHTML = `
+          <div class="group-header">
+            <button type="button" class="group-title-btn" onclick="toggleCollapseGroup('${group.id}')">
+              <span class="group-dot" style="background:${dotColor};color:${dotColor}"></span>
+              <span class="group-name">${escapeHtml(group.name)}</span>
+              <span class="group-count" ${toFillCount > 0 ? 'style="color:#fb923c;background:rgba(249,115,22,0.14)"' : ''}>${countLabel}</span>
+              ${currentMode === 'review' ? `<svg class="icon group-chevron"><use href="#icon-chev-${isCollapsed ? 'down' : 'up'}"></use></svg>` : ''}
+            </button>
+
+            ${currentMode === 'review' ? `
+              <div class="group-actions">
+                <button class="icon-btn add" onclick="openProductModal('${group.id}')" title="Add product">
+                  <svg class="icon"><use href="#icon-plus"></use></svg>
+                </button>
+                <button class="icon-btn" onclick="openGroupModal('${group.id}')" title="Edit group">
+                  <svg class="icon"><use href="#icon-pen"></use></svg>
+                </button>
+                <button class="icon-btn del" onclick="confirmDeleteGroup('${group.id}')" title="Delete group">
+                  <svg class="icon"><use href="#icon-trash"></use></svg>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="group-body ${isCollapsed ? 'hidden' : ''}">
+            ${matchingProducts.length === 0
+              ? '<div class="empty-inline">No products in this group.</div>'
+              : matchingProducts.map(p => renderProductRow(group.id, p)).join('')}
+            ${currentMode === 'review' && searchTerm === '' && matchingProducts.length > 0 ? `
+              <button type="button" class="group-collapse-footer" onclick="toggleCollapseGroup('${group.id}')">
+                <svg class="icon"><use href="#icon-chev-up"></use></svg>
+                <span>Collapse ${escapeHtml(group.name)}</span>
+              </button>
+            ` : ''}
+          </div>
+        `;
+        container.appendChild(groupEl);
+      });
+
+      if (renderedGroups === 0) {
+        container.innerHTML = currentMode === 'restock'
+          ? `<div class="empty-box">
+               <div class="empty-icon"><svg class="icon" style="color:#4ade80"><use href="#icon-check"></use></svg></div>
+               <h3 class="empty-title">All restocked</h3>
+               <p class="empty-sub">Enter quantities in <strong>Review</strong> and they will show up here ready to restock.</p>
+             </div>`
+          : currentMode === 'order'
+            ? `<div class="empty-box">
+                 <div class="empty-icon"><svg class="icon" style="color:#60a5fa"><use href="#icon-cart"></use></svg></div>
+                 <h3 class="empty-title">No items to order</h3>
+                 <p class="empty-sub">Tap <strong>Order</strong> on any product in Review or Restock to build your order list.</p>
+               </div>`
+            : '<div class="empty-inline">No products match your search.</div>';
+      }
+
+      if (currentMode === 'restock' && doneItems.length > 0) {
+        doneDrawer.classList.remove('hidden');
+        doneDrawer.innerHTML = `
+          <button type="button" class="done-toggle" onclick="toggleDoneList()">
+            <svg class="icon"><use href="#icon-chev-${showDoneList ? 'up' : 'down'}"></use></svg>
+            <span>${showDoneList ? 'Hide' : 'Show'} completed (${doneItems.length})</span>
+          </button>
+          <div class="groups-list ${showDoneList ? '' : 'hidden'}" style="margin-top:8px">
+            ${doneItems.map(item => renderProductRow(item.groupId, item.product, true)).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function toggleDoneList() {
+      showDoneList = !showDoneList;
+      renderApp();
+    }
+
+    function renderProductRow(groupId, product, isDoneDrawer = false) {
+      const rowClass = product.isChecked
+        ? 'product-row is-done'
+        : product.current > 0
+          ? 'product-row has-qty'
+          : 'product-row';
+
+      const showCheck = currentMode === 'restock' || isDoneDrawer;
+
+      return `
+        <div class="${rowClass}" data-prod="${product.id}">
+          <div class="product-left">
+            ${showCheck ? `
+              <button type="button" class="check-btn ${product.isChecked ? 'checked' : ''}"
+                onclick="toggleProductCheck('${groupId}', '${product.id}', this)" title="${product.isChecked ? 'Unmark' : 'Mark as done'}">
+                <svg class="icon"><use href="#icon-check"></use></svg>
+              </button>
+            ` : ''}
+
+            <div class="product-info">
+              <div class="product-name">${escapeHtml(product.name)}</div>
+              ${product.code ? `<div class="product-code"><svg class="icon"><use href="#icon-pin"></use></svg>${escapeHtml(product.code)}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="product-right">
+            ${currentMode !== 'order' ? `
+              <button type="button" class="order-btn ${product.toOrder ? 'active' : ''}"
+                onclick="toggleProductOrder('${groupId}', '${product.id}')" title="${product.toOrder ? 'Remove from Order' : 'Add to Order'}">
+                <svg class="icon"><use href="#icon-cart"></use></svg>
+                <span>Order</span>
+              </button>
+
+              <div class="stepper">
+                <button type="button" class="step-btn" onclick="adjustProductCount('${groupId}', '${product.id}', -1)" title="Decrease 1">
+                  <svg class="icon"><use href="#icon-minus"></use></svg>
+                </button>
+                <input type="number" min="0" inputmode="numeric"
+                  class="qty-input ${product.current > 0 ? 'nonzero' : ''}"
+                  value="${product.current}"
+                  onchange="setProductCount('${groupId}', '${product.id}', this.value)"
+                  onfocus="this.select()"
+                  aria-label="Restock quantity for ${escapeHtml(product.name)}">
+                <button type="button" class="step-btn" onclick="adjustProductCount('${groupId}', '${product.id}', 1)" title="Increase 1">
+                  <svg class="icon"><use href="#icon-plus"></use></svg>
+                </button>
+              </div>
+            ` : `
+              <button type="button" class="icon-btn del" onclick="toggleProductOrder('${groupId}', '${product.id}')" title="Remove from Order">
+                <svg class="icon"><use href="#icon-trash"></use></svg>
+              </button>
+            `}
+
+            ${!isDoneDrawer && currentMode === 'review' ? `
+              <div class="row-actions">
+                <button type="button" class="icon-btn" onclick="openProductModal('${groupId}', '${product.id}')" title="Edit">
+                  <svg class="icon"><use href="#icon-pen"></use></svg>
+                </button>
+                <button type="button" class="icon-btn del" onclick="confirmDeleteProduct('${groupId}', '${product.id}')" title="Delete">
+                  <svg class="icon"><use href="#icon-trash"></use></svg>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function findProduct(groupId, productId) {
+      const group = groups.find(g => g.id === groupId);
+      if (!group) return null;
+      return group.products.find(p => p.id === productId) || null;
+    }
+
+    function adjustProductCount(groupId, productId, delta) {
+      const product = findProduct(groupId, productId);
+      if (!product) return;
+      product.current = Math.max(0, (product.current || 0) + delta);
+      saveStorageData();
+      renderApp();
+    }
+
+    function setProductCount(groupId, productId, value) {
+      const product = findProduct(groupId, productId);
+      if (!product) return;
+      product.current = Math.max(0, parseInt(value, 10) || 0);
+      saveStorageData();
+      renderApp();
+    }
+
+    function toggleProductCheck(groupId, productId, btnEl = null) {
+      const product = findProduct(groupId, productId);
+      if (!product) return;
+
+      const markingDone = !product.isChecked;
+
+      if (markingDone && currentMode === 'restock' && btnEl) {
+        const row = btnEl.closest('.product-row');
+        btnEl.classList.add('checked');
+        if (row) row.classList.add('fading-out');
+        setTimeout(() => {
+          product.isChecked = true;
+          saveStorageData();
+          renderApp();
+          showUndoToast(`"${product.name}" done`, () => {
+            product.isChecked = false;
+            saveStorageData();
+            renderApp();
+          });
+        }, 260);
+        return;
+      }
+
+      product.isChecked = markingDone;
+      saveStorageData();
+      renderApp();
+    }
+
+    function showUndoToast(message, onUndo) {
+      const wrap = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast success';
+      el.innerHTML = `<svg class="icon"><use href="#icon-check"></use></svg><span>${escapeHtml(message)}</span>`;
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'toast-undo';
+      undoBtn.textContent = 'Undo';
+      undoBtn.onclick = () => {
+        onUndo();
+        el.remove();
+      };
+      el.appendChild(undoBtn);
+      wrap.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 220);
+      }, 3500);
+    }
+
+    function confirmResetProgress() {
+      openConfirmModal(
+        'Start New Shift?',
+        'All restock quantities will reset to 0 and completed items will be unmarked.',
+        'icon-reset',
+        '#fbbf24',
+        'btn-amber',
+        'Reset',
+        () => {
+          groups.forEach(g => g.products.forEach(p => {
+            p.current = 0;
+            p.isChecked = false;
+          }));
+          saveStorageData();
+          renderApp();
+          showToast('New shift started', 'info');
+        }
+      );
+    }
+
+    function toggleProductOrder(groupId, productId) {
+      const product = findProduct(groupId, productId);
+      if (!product) return;
+      product.toOrder = !product.toOrder;
+      saveStorageData();
+      renderApp();
+      showToast(product.toOrder ? `Added "${product.name}" to Order` : `Removed "${product.name}" from Order`, product.toOrder ? 'success' : 'info');
+    }
+
+    function confirmClearOrder() {
+      openConfirmModal(
+        'Clear Order List?',
+        'All items will be removed from your Order list.',
+        'icon-trash',
+        '#f43f5e',
+        'btn-danger',
+        'Clear Order',
+        () => {
+          groups.forEach(g => g.products.forEach(p => { p.toOrder = false; }));
+          saveStorageData();
+          renderApp();
+          showToast('Order list cleared', 'info');
+        }
+      );
+    }
+
+    function exportOrderImage() {
+      const orderedGroups = groups
+        .map(g => ({
+          name: g.name,
+          color: g.color,
+          items: g.products.filter(p => p.toOrder)
+        }))
+        .filter(g => g.items.length > 0);
+
+      if (orderedGroups.length === 0) {
+        showToast('No items to export', 'warning');
+        return;
+      }
+
+      const totalItems = orderedGroups.reduce((sum, g) => sum + g.items.length, 0);
+      const scale = 2;
+      const width = 760;
+      const padX = 40;
+      const headerH = 104;
+      const groupHeaderH = 38;
+      const rowH = 32;
+      const groupGap = 18;
+      const footerH = 44;
+
+      let totalH = headerH + footerH;
+      orderedGroups.forEach(g => {
+        totalH += groupHeaderH + (g.items.length * rowH) + groupGap;
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width * scale;
+      canvas.height = totalH * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      // Background
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, width, totalH);
+
+      // Header bar
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, width, headerH);
+
+      const dateStr = new Date().toLocaleDateString('en-US', {
+        year: 'numeric', month: 'short', day: 'numeric'
+      });
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 28px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillText('ORDER LIST', padX, 48);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillText(`${dateStr}  •  ${totalItems} ${totalItems === 1 ? 'item' : 'items'}`, padX, 78);
+
+      // Groups & items
+      let y = headerH + 22;
+      orderedGroups.forEach(g => {
+        // Group dot
+        ctx.fillStyle = g.color || '#3b82f6';
+        ctx.beginPath();
+        ctx.arc(padX + 6, y + 10, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Group title
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 18px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.fillText(g.name, padX + 22, y + 16);
+
+        // Divider line
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padX, y + 28);
+        ctx.lineTo(width - padX, y + 28);
+        ctx.stroke();
+
+        y += groupHeaderH;
+
+        g.items.forEach(item => {
+          ctx.fillStyle = '#60a5fa';
+          ctx.font = 'bold 15px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+          ctx.fillText('•', padX + 12, y + 16);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '500 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+          ctx.fillText(item.name, padX + 30, y + 16);
+          y += rowH;
+        });
+
+        y += groupGap;
+      });
+
+      // Footer
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      ctx.fillText('Generated with PerchaControl', padX, totalH - 18);
+
+      // Download PNG
+      const fileDate = new Date().toISOString().slice(0, 10);
+      canvas.toBlob(blob => {
+        if (!blob) {
+          showToast('Error exporting image', 'warning');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `order_${fileDate}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Order exported as image', 'success');
+      }, 'image/png');
+    }
+
+    function toggleCollapseGroup(groupId) {
+      if (currentMode !== 'review') return;
+      collapsedGroups[groupId] = !collapsedGroups[groupId];
+      renderApp();
+    }
+
+    function toggleExpandAll() {
+      const allCollapsed = groups.length > 0 && groups.every(g => collapsedGroups[g.id]);
+      groups.forEach(g => { collapsedGroups[g.id] = !allCollapsed; });
+      renderApp();
+    }
+
+    function openGroupModal(groupId = null) {
+      const modal = document.getElementById('groupModal');
+      const title = document.getElementById('groupModalTitle');
+      const idInput = document.getElementById('groupId');
+      const nameInput = document.getElementById('groupName');
+
+      if (groupId) {
+        const group = groups.find(g => g.id === groupId);
+        if (!group) return;
+        title.textContent = 'Edit Group';
+        idInput.value = group.id;
+        nameInput.value = group.name;
+        selectedColor = group.color;
+      } else {
+        title.textContent = 'New Group';
+        idInput.value = '';
+        nameInput.value = '';
+        selectedColor = GROUP_COLORS[0];
+      }
+
+      renderColorOptions();
+      modal.classList.remove('hidden');
+      nameInput.focus();
+    }
+
+    function closeGroupModal() {
+      document.getElementById('groupModal').classList.add('hidden');
+    }
+
+    function renderColorOptions() {
+      const container = document.getElementById('groupColorOptions');
+      container.innerHTML = GROUP_COLORS.map(c => `
+        <button type="button" class="color-swatch ${selectedColor === c ? 'selected' : ''}"
+          style="background:${c}" onclick="selectColor('${c}')">
+          ${selectedColor === c ? '<svg class="icon"><use href="#icon-check"></use></svg>' : ''}
+        </button>
+      `).join('');
+    }
+
+    function selectColor(color) {
+      selectedColor = color;
+      renderColorOptions();
+    }
+
+    function handleGroupSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('groupId').value;
+      const name = document.getElementById('groupName').value.trim();
+      if (!name) return;
+
+      if (id) {
+        const group = groups.find(g => g.id === id);
+        if (group) {
+          group.name = name;
+          group.color = selectedColor;
+          showToast('Group updated', 'success');
+        }
+      } else {
+        groups.push({ id: 'g-' + Date.now(), name, color: selectedColor, products: [] });
+        showToast('Group created', 'success');
+      }
+
+      sortAlphabetically();
+      saveStorageData();
+      closeGroupModal();
+      renderApp();
+    }
+
+    function confirmDeleteGroup(groupId) {
+      const group = groups.find(g => g.id === groupId);
+      if (!group) return;
+      openConfirmModal(
+        'Delete Group?',
+        `"${group.name}" and all its products will be deleted.`,
+        'icon-trash',
+        '#f43f5e',
+        'btn-danger',
+        'Delete',
+        () => {
+          groups = groups.filter(g => g.id !== groupId);
+          saveStorageData();
+          renderApp();
+          showToast('Group deleted', 'info');
+        }
+      );
+    }
+
+    function openProductModal(groupId, productId = null) {
+      const modal = document.getElementById('productModal');
+      const title = document.getElementById('productModalTitle');
+      document.getElementById('prodGroupId').value = groupId;
+      const idInput = document.getElementById('prodId');
+      const nameInput = document.getElementById('prodName');
+      const codeInput = document.getElementById('prodCode');
+      const currentInput = document.getElementById('prodCurrent');
+
+      if (productId) {
+        const product = findProduct(groupId, productId);
+        if (!product) return;
+        title.textContent = 'Edit Product';
+        idInput.value = product.id;
+        nameInput.value = product.name;
+        codeInput.value = product.code || '';
+        currentInput.value = product.current;
+      } else {
+        title.textContent = 'Add Product';
+        idInput.value = '';
+        nameInput.value = '';
+        codeInput.value = '';
+        currentInput.value = 0;
+      }
+
+      modal.classList.remove('hidden');
+      nameInput.focus();
+    }
+
+    function closeProductModal() {
+      document.getElementById('productModal').classList.add('hidden');
+    }
+
+    function handleProductSubmit(e) {
+      e.preventDefault();
+      const groupId = document.getElementById('prodGroupId').value;
+      const prodId = document.getElementById('prodId').value;
+      const name = document.getElementById('prodName').value.trim();
+      const code = document.getElementById('prodCode').value.trim();
+      const current = Math.max(0, parseInt(document.getElementById('prodCurrent').value, 10) || 0);
+      if (!name) return;
+
+      const group = groups.find(g => g.id === groupId);
+      if (!group) return;
+
+      if (prodId) {
+        const product = group.products.find(p => p.id === prodId);
+        if (product) {
+          product.name = name;
+          product.code = code;
+          product.current = current;
+          showToast('Product updated', 'success');
+        }
+      } else {
+        group.products.push({
+          id: 'p-' + Date.now(),
+          name,
+          code,
+          current,
+          isChecked: false,
+          toOrder: false
+        });
+        showToast('Product added', 'success');
+      }
+
+      sortAlphabetically();
+      saveStorageData();
+      closeProductModal();
+      renderApp();
+    }
+
+    function confirmDeleteProduct(groupId, productId) {
+      const product = findProduct(groupId, productId);
+      if (!product) return;
+      openConfirmModal(
+        'Delete Product?',
+        `Delete "${product.name}"?`,
+        'icon-trash',
+        '#f43f5e',
+        'btn-danger',
+        'Delete',
+        () => {
+          const group = groups.find(g => g.id === groupId);
+          if (group) group.products = group.products.filter(p => p.id !== productId);
+          saveStorageData();
+          renderApp();
+          showToast('Product deleted', 'info');
+        }
+      );
+    }
+
+    function openConfirmModal(title, message, iconId, iconColor, btnClass, okText, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const iconBox = document.getElementById('confirmIconContainer');
+      iconBox.style.color = iconColor;
+      iconBox.innerHTML = `<svg class="icon"><use href="#${iconId}"></use></svg>`;
+      const okBtn = document.getElementById('confirmOkBtn');
+      okBtn.className = `btn ${btnClass}`;
+      okBtn.textContent = okText;
+      onConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      onConfirmCallback = null;
+    }
+
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (onConfirmCallback) onConfirmCallback();
+      closeConfirmModal();
+    });
+
+    function showToast(message, type = 'info') {
+      const wrap = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const iconId = type === 'success' ? 'icon-check' : type === 'warning' ? 'icon-alert' : 'icon-info';
+      el.className = `toast ${type}`;
+      el.innerHTML = `<svg class="icon"><use href="#${iconId}"></use></svg><span>${escapeHtml(message)}</span>`;
+      wrap.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      setTimeout(() => {
+        el.classList.remove('show');
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
