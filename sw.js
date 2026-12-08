@@ -17,9 +17,11 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first: gets latest updates when online, instant offline fallback from cache
+// Network-first for same-origin app assets; never intercept external API calls (e.g. Firestore)
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {

@@ -793,6 +793,7 @@
       <symbol id="icon-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 100 10 5 5 0 000-10zm0-5a1 1 0 011 1v2a1 1 0 11-2 0V3a1 1 0 011-1zm0 17a1 1 0 011 1v2a1 1 0 11-2 0v-2a1 1 0 011-1zM4.22 5.64a1 1 0 011.42 0l1.41 1.41a1 1 0 11-1.41 1.42L4.22 7.05a1 1 0 010-1.41zm12.73 12.73a1 1 0 011.41 0l1.42 1.41a1 1 0 11-1.42 1.42l-1.41-1.42a1 1 0 010-1.41zM2 12a1 1 0 011-1h2a1 1 0 110 2H3a1 1 0 01-1-1zm17 0a1 1 0 011-1h2a1 1 0 110 2h-2a1 1 0 01-1-1zM5.64 19.78a1 1 0 010-1.41l1.41-1.42a1 1 0 111.42 1.42l-1.42 1.41a1 1 0 01-1.41 0zm12.73-12.73a1 1 0 010-1.41l1.41-1.42a1 1 0 111.42 1.42l-1.42 1.41a1 1 0 01-1.41 0z"/></symbol>
       <symbol id="icon-cart" viewBox="0 0 24 24"><path d="M7 18a2 2 0 100 4 2 2 0 000-4zm10 0a2 2 0 100 4 2 2 0 000-4zM3 4h2l2.4 10.4a2 2 0 002 1.6h8.2a2 2 0 001.9-1.4L21 8H7.2l-.5-2H3a1 1 0 110-2z"/></symbol>
       <symbol id="icon-image" viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zm0 2v9l4-4 3 3 4-4 3 3V6H5zm4.5 2a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/></symbol>
+      <symbol id="icon-cloud" viewBox="0 0 24 24"><path d="M6.5 19h11a4.5 4.5 0 00.9-8.9A6 6 0 006.7 8.4 4 4 0 006.5 19z"/></symbol>
     </defs>
   </svg>
 
@@ -807,6 +808,10 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btnCloudSync" class="btn btn-ghost btn-icon" onclick="syncWithCloud(true)" title="Cloud Sync">
+          <svg class="icon"><use href="#icon-cloud"></use></svg>
+        </button>
+
         <button id="btnWakeLock" class="btn btn-ghost btn-icon" onclick="toggleWakeLock()" title="Keep screen awake">
           <svg class="icon"><use href="#icon-sun"></use></svg>
         </button>
@@ -960,35 +965,22 @@
   <script>
     const GROUP_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#f43f5e', '#06b6d4'];
 
+    const FIREBASE_PROJECT_ID = 'perchacontrol';
+    const CLOUD_DOC_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/perchacontrol/state`;
+
     let groups = [];
-    let currentMode = 'review'; // 'review' | 'restock'
+    let currentMode = 'review'; // 'review' | 'restock' | 'order'
     let showDoneList = false;
     let selectedColor = GROUP_COLORS[0];
     let collapsedGroups = {};
     let onConfirmCallback = null;
     let wakeLockSentinel = null;
     let wakeLockEnabled = localStorage.getItem('percha_wake_lock') === '1';
+    let localUpdatedAt = parseInt(localStorage.getItem('percha_updated_at') || '0', 10);
+    let syncTimer = null;
+    let isSyncing = false;
 
-    const demoGroups = [
-      {
-        id: 'g-1',
-        name: 'Coca-Cola 20 fl oz',
-        color: '#3b82f6',
-        products: [
-          { id: 'p-1', name: 'Original', code: 'Cooler 2-A', current: 6, isChecked: false, toOrder: false },
-          { id: 'p-2', name: 'Zero', code: 'Cooler 2-B', current: 0, isChecked: false, toOrder: false }
-        ]
-      },
-      {
-        id: 'g-2',
-        name: 'Arizona 20 fl oz',
-        color: '#10b981',
-        products: [
-          { id: 'p-3', name: 'Green Tea', code: 'Aisle 1', current: 12, isChecked: true, toOrder: false },
-          { id: 'p-4', name: 'Mucho Mango', code: 'Aisle 1', current: 4, isChecked: false, toOrder: false }
-        ]
-      }
-    ];
+    const demoGroups = [{"id":"g-1796488305134","name":"Arizona 20 fl oz","color":"#10b981","products":[{"id":"p-1796488823223","name":"Blueberry White Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488418209","name":"DragonFruit Mango","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488392776","name":"Fruit Punch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188612","name":"Grapeade","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488472548","name":"Green Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488349479","name":"Iced Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489101529","name":"Iced Tea Lemonade","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488773280","name":"Iced Tea Lemonade Lite","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488448227","name":"Kiwi Strawberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489788217","name":"Mucho Mango","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489906299","name":"Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488604419","name":"Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488679070","name":"Piña Colada","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488521543","name":"RXEnergy","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488574365","name":"Sweet Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488654803","name":"Watermelon","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1796488332286","name":"Arizona 34 fl oz","color":"#10b981","products":[{"id":"p-1796706188613","name":"Blueberry White Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188614","name":"DragonFruit Mango","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489755056","name":"Fruit Punch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489382668","name":"Grapeade","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796685396487","name":"Green Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796488375070","name":"Iced Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188615","name":"Iced Tea Lemonade","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188616","name":"Iced Tea Lemonade Lite","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796490227725","name":"Kiwi Strawberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489776944","name":"Mucho Mango","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796685377865","name":"Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188617","name":"Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188618","name":"Piña Colada","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188619","name":"RXEnergy","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796489191693","name":"Sweet Tea","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796706188620","name":"Watermelon","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793307272840","name":"Canada Dry 20 fl oz","color":"#10b981","products":[{"id":"p-1793307363131","name":"Ginger Ale","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307299991","name":"Ginger Ale Cranberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307342124","name":"Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1795124989320","name":"Vanilla","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793311574482","name":"Canada Dry 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793311897133","name":"Ginger Ale","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311736857","name":"Ginger Ale Cranberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311624098","name":"Seltzer Water Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311689071","name":"Seltzer Water Lemon","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311664821","name":"Seltzer Water Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793642210148","name":"Beer 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793642230119","name":"Bud Light","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793642238011","name":"Budweiser","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793642254926","name":"Coors Light","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793231939407","name":"Beer Cans","color":"#10b981","products":[{"id":"p-1793232323119","name":"Big Apple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793313879509","name":"Big Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794262649100","name":"Bud Light","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793312404964","name":"Bud Light Blood Orange","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793744025785","name":"Bud Light Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793312444792","name":"Bud Light Wild Berry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232053699","name":"Budweiser","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307628953","name":"Busch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307704416","name":"Corona","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793744089546","name":"Coors Light","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793744112603","name":"Cors Yellow","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232357131","name":"Double Dog","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793399675012","name":"Estrella","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793403455556","name":"Famosa","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232141256","name":"Four Gold","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232116975","name":"Four Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232128628","name":"Four Red","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067199774","name":"Heineken","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067170041","name":"Lager","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232099627","name":"Lagunita Rojo","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793642176511","name":"Lagunitas Blue","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232156127","name":"Modelo","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793312097467","name":"Modelo Limon y Sal","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793399723789","name":"Montauk","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793313821181","name":"Natty Daddy","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793313772518","name":"Natural Ice","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793403460080","name":"Presidente","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793231977995","name":"Ritas Lemon","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793744199756","name":"Ritas Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307666031","name":"Ritas Piña","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793399709924","name":"Robots","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067231794","name":"Sierra Nevada","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067245476","name":"Sierra Nevada Imperial","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796685558850","name":"Sour Monkey","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232069469","name":"Stella","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793312170981","name":"White Claw Green Apple","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793225072137","name":"Beer 6-Pack","color":"#10b981","products":[{"id":"p-1796076728499","name":"Allagash","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636546292","name":"Angry Crisp Apple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636524114","name":"Angry Green Apple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636559801","name":"Angry Imperial","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636507244","name":"Angry Rose","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793225192395","name":"Corona","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232010074","name":"Dragon","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636085656","name":"Guinness","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232256334","name":"Guinness Extra","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793225206060","name":"Heineken","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636458662","name":"Mike","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314265949","name":"Modelo Especial","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793232228777","name":"Pacifico","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636442961","name":"Peroni","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314304681","name":"Presidente","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793473263526","name":"Prestige","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793636110988","name":"Red Stripe","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314736169","name":"Shandy Ginger","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314720256","name":"Shandy Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314335912","name":"Shandy Sorrel","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793473251088","name":"Sierra Nevada","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793393355719","name":"Smirnoff Green Apple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793393323820","name":"Smirnoff Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793393341744","name":"Smirnoff Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794010868082","name":"Stella","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793641702950","name":"Coca-Cola 16.9 fl oz","color":"#10b981","products":[{"id":"p-1793641716032","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793227005089","name":"Coca-Cola 20 fl oz","color":"#10b981","products":[{"id":"p-1795479423449","name":"Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793407690868","name":"Cream Vanilla","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227047603","name":"Diet","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227021464","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227034612","name":"Zero","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793225012516","name":"Coca-Cola 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793225364692","name":"Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307102406","name":"Diet","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793225333881","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793225347915","name":"Vanilla","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793225507852","name":"Zero","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1794271928611","name":"Crush","color":"#10b981","products":[{"id":"p-1794271963536","name":"Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794271954210","name":"Pineapple","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793225096345","name":"Ensure 8 fl oz","color":"#10b981","products":[{"id":"p-1794067651062","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793473391530","name":"Fanta 20 fl oz","color":"#10b981","products":[{"id":"p-1793473413225","name":"Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796171179684","name":"Strawberry","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793226822393","name":"Fanta 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793226840751","name":"Pineapple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226850158","name":"Strawberry","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793225556247","name":"Gatorade 20 fl oz","color":"#10b981","products":[{"id":"p-1794067854579","name":"Fruit Punch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794442667692","name":"Glacier Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067879227","name":"Glacier Freeze","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067864729","name":"Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067833919","name":"Lemon Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794262501084","name":"Orange","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1794067932169","name":"Gatorade 28 fl oz","color":"#10b981","products":[{"id":"p-1794067979454","name":"Fruit Punch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067964359","name":"Glacier Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067952083","name":"Glacier Freeze","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794068027458","name":"Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1795131737399","name":"Green Apple","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794068015775","name":"Limon Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067988839","name":"Orange","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793313597754","name":"Minute Maid 20 fl oz","color":"#10b981","products":[{"id":"p-1793313643311","name":"Lemonade","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1794067674127","name":"Monster Energy 16 fl oz Cans","color":"#10b981","products":[{"id":"p-1794067750022","name":"Absolutely","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067769850","name":"Juice","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067718563","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796490577580","name":"Pipeline Punch","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067758413","name":"Strawberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067781502","name":"Sunrise","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793227163416","name":"Mountain Dew 20 fl oz","color":"#10b981","products":[{"id":"p-1793227212678","name":"Baja Blast","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227202136","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793226756802","name":"Pepsi 16.9 fl oz","color":"#10b981","products":[{"id":"p-1793227255255","name":"Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307139393","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793307155459","name":"Zero","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793227078031","name":"Pepsi 20 fl oz","color":"#10b981","products":[{"id":"p-1793227106815","name":"Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1795131827736","name":"Diet","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227093335","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227117184","name":"Zero","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793226740650","name":"Pepsi 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793226773025","name":"Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226780418","name":"Diet","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226792750","name":"Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793227318504","name":"Schweppes 16.9 fl oz","color":"#10b981","products":[{"id":"p-1793227342404","name":"Ginger Ale","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227372294","name":"Ginger Ale Dry Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793227405148","name":"Ginger Ale Raspberry","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793226229351","name":"Schweppes 20 fl oz","color":"#10b981","products":[{"id":"p-1793226269132","name":"Ginger Ale","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226368800","name":"Ginger Ale Black Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794442413278","name":"Ginger Ale Dry Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793915472814","name":"Ginger Ale Raspberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794671208156","name":"Ginger Ale White Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226248154","name":"Seltzer Lemon Lime","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226294779","name":"Seltzer Original","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793311777027","name":"Schweppes 12 fl oz Cans","color":"#10b981","products":[{"id":"p-1793311793632","name":"Ginger Ale","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793473531388","name":"Ginger Ale Black Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794442503123","name":"Ginger Ale Dry Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794011056016","name":"Ginger Ale Raspberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311856613","name":"Ginger Ale White Peach","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1796490710141","name":"Seltzer Water Black Cherry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311839711","name":"Seltzer Water Original","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793311817847","name":"Seltzer Water Strawberry Mango","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793226934854","name":"Sprite","color":"#10b981","products":[{"id":"p-1793226966497","name":"16.9 fl oz","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793226949919","name":"20 fl oz","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793314122270","name":"Tropicana 10 fl oz","color":"#10b981","products":[{"id":"p-1793314168115","name":"Apple Juice","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314154051","name":"Cranberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793476860850","name":"Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793473642452","name":"Orange Blend","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314143150","name":"Ruby Red Grapefruit","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793225137488","name":"Tropicana 15.2 fl oz","color":"#10b981","products":[{"id":"p-1793314034552","name":"Apple Juice","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314048656","name":"Cranberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793473693482","name":"Grape","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314068204","name":"Pineapple Orange","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793314020630","name":"Ruby Red Grapefruit","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793641964540","name":"Tropicana 32 fl oz","color":"#10b981","products":[{"id":"p-1793641994815","name":"Apple Juice","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793829257626","name":"Cranberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793642013845","name":"Orange Blend","code":"","current":0,"isChecked":false,"toOrder":false}]},{"id":"g-1793403495693","name":"Vitaminwater 20 fl oz","color":"#10b981","products":[{"id":"p-1793403600748","name":"Blue Raspberry","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793403557964","name":"Dragonfruit","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794067619309","name":"Lemonade","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1794262348695","name":"Orange","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1795132127698","name":"Pomegranate","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793403578185","name":"Tropical Citrus","code":"","current":0,"isChecked":false,"toOrder":false},{"id":"p-1793403625678","name":"Tropical Mango","code":"","current":0,"isChecked":false,"toOrder":false}]}];
 
     window.addEventListener('DOMContentLoaded', () => {
       loadStorageData();
@@ -996,13 +988,114 @@
       renderApp();
       updateWakeLockButton();
       if (wakeLockEnabled) requestWakeLock(true);
+      syncWithCloud(false);
     });
 
+    window.addEventListener('online', () => syncWithCloud(false));
+
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && wakeLockEnabled && !wakeLockSentinel) {
-        requestWakeLock(true);
+      if (document.visibilityState === 'visible') {
+        if (wakeLockEnabled && !wakeLockSentinel) requestWakeLock(true);
+        syncWithCloud(false);
       }
     });
+
+    function setSyncStatus(state) {
+      const btn = document.getElementById('btnCloudSync');
+      if (!btn) return;
+      const svg = btn.querySelector('svg');
+      if (state === 'synced') {
+        svg.style.color = '#30d158';
+        btn.title = 'Cloud Sync: Up to date (tap to sync)';
+      } else if (state === 'syncing') {
+        svg.style.color = '#0a84ff';
+        btn.title = 'Cloud Sync: Syncing...';
+      } else {
+        svg.style.color = '#667085';
+        btn.title = 'Cloud Sync: Offline (saved locally)';
+      }
+    }
+
+    async function pushToCloud() {
+      if (!navigator.onLine) {
+        setSyncStatus('offline');
+        return;
+      }
+      setSyncStatus('syncing');
+      try {
+        const res = await fetch(CLOUD_DOC_URL, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              payload: { stringValue: JSON.stringify(groups) },
+              updatedAt: { integerValue: String(localUpdatedAt) }
+            }
+          })
+        });
+        setSyncStatus(res.ok ? 'synced' : 'offline');
+      } catch {
+        setSyncStatus('offline');
+      }
+    }
+
+    function scheduleCloudPush() {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushToCloud, 700);
+    }
+
+    async function syncWithCloud(manual = false) {
+      if (isSyncing) return;
+      if (!navigator.onLine) {
+        setSyncStatus('offline');
+        if (manual) showToast('Offline — changes saved locally', 'info');
+        return;
+      }
+      isSyncing = true;
+      setSyncStatus('syncing');
+      try {
+        const res = await fetch(CLOUD_DOC_URL);
+        if (res.status === 404) {
+          if (!localUpdatedAt) {
+            localUpdatedAt = Date.now();
+            localStorage.setItem('percha_updated_at', String(localUpdatedAt));
+          }
+          await pushToCloud();
+          if (manual) showToast('Synced to cloud', 'success');
+        } else if (res.ok) {
+          const doc = await res.json();
+          const cloudUpdatedAt = parseInt(doc.fields?.updatedAt?.integerValue || '0', 10);
+          const cloudPayload = doc.fields?.payload?.stringValue;
+
+          if (cloudUpdatedAt > localUpdatedAt && cloudPayload) {
+            const parsed = normalizeData(JSON.parse(cloudPayload));
+            if (parsed) {
+              groups = parsed;
+              localUpdatedAt = cloudUpdatedAt;
+              sortAlphabetically();
+              localStorage.setItem('percha_control_data', JSON.stringify(groups));
+              localStorage.setItem('percha_updated_at', String(localUpdatedAt));
+              renderApp();
+              if (manual) showToast('Updated from cloud', 'success');
+            }
+          } else if (localUpdatedAt > cloudUpdatedAt) {
+            await pushToCloud();
+            if (manual) showToast('Synced to cloud', 'success');
+          } else if (manual) {
+            showToast('Already up to date', 'info');
+          }
+          setSyncStatus('synced');
+        } else {
+          setSyncStatus('offline');
+          if (manual) showToast('Cloud sync unavailable', 'warning');
+        }
+      } catch {
+        setSyncStatus('offline');
+        if (manual) showToast('Offline — saved locally', 'info');
+      } finally {
+        isSyncing = false;
+      }
+    }
 
     function updateWakeLockButton() {
       const btn = document.getElementById('btnWakeLock');
@@ -1117,11 +1210,16 @@
       }
       sortAlphabetically();
       collapseAllGroups();
-      saveStorageData();
+      saveStorageData(true);
     }
 
-    function saveStorageData() {
+    function saveStorageData(skipCloud = false) {
       localStorage.setItem('percha_control_data', JSON.stringify(groups));
+      if (!skipCloud) {
+        localUpdatedAt = Date.now();
+        localStorage.setItem('percha_updated_at', String(localUpdatedAt));
+        scheduleCloudPush();
+      }
     }
 
     function exportBackup() {
