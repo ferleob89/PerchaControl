@@ -372,6 +372,7 @@
       gap: 12px;
     }
     .group-card {
+      scroll-margin-top: 76px;
       background: var(--surface);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
@@ -471,30 +472,64 @@
     }
     .group-collapse-footer:hover { background: var(--surface-3); color: var(--text); }
 
+    /* Swipe-to-delete container */
+    .swipe-item {
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+    }
+    .swipe-actions {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: flex-end;
+      align-items: stretch;
+      background: linear-gradient(180deg, #ff5449 0%, #dc2626 100%);
+      border-radius: 14px;
+    }
+    .swipe-delete-btn {
+      width: 84px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .swipe-delete-btn .icon { font-size: 15px; }
+    .swipe-delete-btn:active { background: rgba(0, 0, 0, 0.16); }
+
     /* Product Row */
     .product-row {
+      position: relative;
+      z-index: 1;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       padding: 11px 13px;
       border-radius: 14px;
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid rgba(255, 255, 255, 0.05);
-      transition: border-color 0.18s, background 0.18s, opacity 0.2s, transform 0.18s;
+      background: #12161f;
+      border: 1px solid rgba(255, 255, 255, 0.055);
+      transition: border-color 0.18s, background 0.18s, opacity 0.2s, transform 0.28s var(--spring);
+      touch-action: pan-y;
     }
+    .product-row.swiping { transition: none; }
     .product-row:hover {
-      background: rgba(255, 255, 255, 0.045);
+      background: #171c27;
       border-color: rgba(255, 255, 255, 0.1);
     }
     .product-row.has-qty {
       border-color: rgba(48, 209, 88, 0.28);
-      background: rgba(48, 209, 88, 0.055);
+      background: #101e18;
     }
     .product-row.is-done {
       opacity: 0.5;
       border-color: rgba(255, 255, 255, 0.04);
-      background: transparent;
+      background: #12161f;
     }
 
     .product-left {
@@ -1355,6 +1390,7 @@
 
         const groupEl = document.createElement('div');
         groupEl.className = 'group-card';
+        groupEl.setAttribute('data-group-id', group.id);
         groupEl.innerHTML = `
           <div class="group-header">
             <button type="button" class="group-title-btn" onclick="toggleCollapseGroup('${group.id}')">
@@ -1437,9 +1473,10 @@
           : 'product-row';
 
       const showCheck = currentMode === 'restock' || isDoneDrawer;
+      const enableSwipe = !isDoneDrawer && currentMode === 'review';
 
-      return `
-        <div class="${rowClass}" data-prod="${product.id}">
+      const rowHtml = `
+        <div class="${rowClass}" data-prod="${product.id}" ${enableSwipe ? 'data-swipe="1"' : ''}>
           <div class="product-left">
             ${showCheck ? `
               <button type="button" class="check-btn ${product.isChecked ? 'checked' : ''}"
@@ -1482,17 +1519,28 @@
               </button>
             `}
 
-            ${!isDoneDrawer && currentMode === 'review' ? `
+            ${enableSwipe ? `
               <div class="row-actions">
                 <button type="button" class="icon-btn" onclick="openProductModal('${groupId}', '${product.id}')" title="Edit">
                   <svg class="icon"><use href="#icon-pen"></use></svg>
                 </button>
-                <button type="button" class="icon-btn del" onclick="confirmDeleteProduct('${groupId}', '${product.id}')" title="Delete">
-                  <svg class="icon"><use href="#icon-trash"></use></svg>
-                </button>
               </div>
             ` : ''}
           </div>
+        </div>
+      `;
+
+      if (!enableSwipe) return rowHtml;
+
+      return `
+        <div class="swipe-item">
+          <div class="swipe-actions">
+            <button type="button" class="swipe-delete-btn" onclick="confirmDeleteProduct('${groupId}', '${product.id}')" title="Delete product">
+              <svg class="icon"><use href="#icon-trash"></use></svg>
+              <span>Delete</span>
+            </button>
+          </div>
+          ${rowHtml}
         </div>
       `;
     }
@@ -1734,8 +1782,13 @@
 
     function toggleCollapseGroup(groupId) {
       if (currentMode !== 'review') return;
-      collapsedGroups[groupId] = !collapsedGroups[groupId];
+      const collapsing = !collapsedGroups[groupId];
+      collapsedGroups[groupId] = collapsing;
       renderApp();
+      if (collapsing) {
+        const el = document.querySelector(`.group-card[data-group-id="${groupId}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
 
     function toggleExpandAll() {
@@ -1968,6 +2021,75 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#039;');
     }
+    // iOS-style Swipe-to-Delete Gesture Handler
+    (function initSwipeToDelete() {
+      const SWIPE_WIDTH = 84;
+      let activeRow = null;
+      let openRow = null;
+      let startX = 0;
+      let startY = 0;
+      let baseOffset = 0;
+      let currentOffset = 0;
+      let isHorizontal = null;
+
+      function closeOpenRow(except = null) {
+        if (openRow && openRow !== except) {
+          openRow.style.transform = 'translateX(0px)';
+          openRow = null;
+        }
+      }
+
+      document.addEventListener('touchstart', (e) => {
+        const row = e.target.closest('.product-row[data-swipe="1"]');
+        if (!row) {
+          if (!e.target.closest('.swipe-delete-btn')) closeOpenRow();
+          return;
+        }
+        if (e.target.closest('button, input')) return;
+        closeOpenRow(row);
+        activeRow = row;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        baseOffset = openRow === row ? -SWIPE_WIDTH : 0;
+        currentOffset = baseOffset;
+        isHorizontal = null;
+        activeRow.classList.add('swiping');
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!activeRow) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+
+        if (isHorizontal === null) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          isHorizontal = Math.abs(dx) > Math.abs(dy);
+          if (!isHorizontal) {
+            activeRow.classList.remove('swiping');
+            activeRow = null;
+            return;
+          }
+        }
+
+        const next = Math.min(0, Math.max(-SWIPE_WIDTH - 14, baseOffset + dx));
+        currentOffset = next;
+        activeRow.style.transform = `translateX(${next}px)`;
+      }, { passive: true });
+
+      document.addEventListener('touchend', () => {
+        if (!activeRow) return;
+        activeRow.classList.remove('swiping');
+        if (currentOffset <= -SWIPE_WIDTH * 0.45) {
+          activeRow.style.transform = `translateX(-${SWIPE_WIDTH}px)`;
+          openRow = activeRow;
+        } else {
+          activeRow.style.transform = 'translateX(0px)';
+          if (openRow === activeRow) openRow = null;
+        }
+        activeRow = null;
+      });
+    })();
+
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
